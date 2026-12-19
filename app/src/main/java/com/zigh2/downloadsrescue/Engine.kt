@@ -197,6 +197,7 @@ class Engine(
         val names = pair.first
         val recs = pair.second
         hub.update { it.copy(existingCount = names.size, records = recs.size) }
+        withContext(Dispatchers.IO) { LinkBook.syncWith(svc, recs, names) }
 
         phase("فتح قائمة Downloaded…")
         if (!openDownloadedList()) {
@@ -326,11 +327,13 @@ class Engine(
     private suspend fun reconcile(inflight: MutableMap<String, Long>) {
         if (inflight.isEmpty()) return
         val now = System.currentTimeMillis()
+        var restoredAny = false
         for ((title, started) in inflight.toList()) {
             val exists = withContext(Dispatchers.IO) { media.exists(title) }
             if (exists) {
                 setStatus(title, ItemStatus.RESTORED, note = "")
                 inflight.remove(title)
+                restoredAny = true
                 hub.log("✓ $title")
             } else if (now - started > Const.INFLIGHT_TIMEOUT_MS) {
                 val a = item(title)?.attempts ?: Const.MAX_ATTEMPTS
@@ -344,6 +347,16 @@ class Engine(
             }
         }
         store.saveItems(hub.state.value.items)
+        if (restoredAny) {
+            // الملف العائد صار له رابط في قاعدة الوسائط: ندخله في اللقطة الدائمة
+            withContext(Dispatchers.IO) {
+                try {
+                    LinkBook.sync(svc)
+                } catch (e: Exception) {
+                    // نتجاهل: تبقى اللقطة السابقة
+                }
+            }
+        }
     }
 
     private fun markUnreachable() {

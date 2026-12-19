@@ -25,7 +25,10 @@ object RescueHub {
         loaded = true
         val store = Store(ctx.applicationContext)
         val items = store.loadItems()
-        state.update { it.copy(items = items, uiTitles = items.size, concurrency = store.concurrency) }
+        val links = LinkBook.load(ctx.applicationContext)
+        state.update {
+            it.copy(items = items, uiTitles = items.size, concurrency = store.concurrency, links = links)
+        }
     }
 
     fun setConcurrency(ctx: Context, n: Int) {
@@ -37,5 +40,17 @@ object RescueHub {
     fun log(msg: String) {
         val line = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date()) + "  " + msg
         state.update { it.copy(log = (listOf(line) + it.log).take(80)) }
+    }
+
+    fun setProgress(url: String, name: String, done: Long, total: Long) {
+        state.update { s ->
+            val cur = ActiveDl(url, name, done, total)
+            val list = if (s.active.any { it.url == url }) s.active.map { if (it.url == url) cur else it } else s.active + cur
+            s.copy(active = list)
+        }
+    }
+
+    fun clearProgress(url: String) {
+        state.update { s -> s.copy(active = s.active.filter { it.url != url }) }
     }
 }

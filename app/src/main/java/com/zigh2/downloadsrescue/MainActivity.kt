@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -91,16 +92,23 @@ private fun startSettings(ctx: Context, intent: Intent) {
     }
 }
 
-/** صفوف التصدير: الموجود برابطه، ثم ما لم يُستعد بلا رابط. */
+/** صفوف التصدير: كل روابط اللقطة، ثم ما لم يُستعد وليس له رابط. */
 private fun buildExportRows(ctx: Context, items: List<Item>): List<ExportRow> {
+    val links = try {
+        LinkBook.sync(ctx)
+    } catch (e: Exception) {
+        RescueHub.state.value.links
+    }
     val rows = ArrayList<ExportRow>()
-    for (r in MediaIndex(ctx).records()) {
-        rows.add(ExportRow(r.name, "موجود", r.url, r.owner, r.path, r.size))
+    val names = HashSet<String>()
+    for (l in links) {
+        rows.add(ExportRow(l.name, l.status.label, l.url, l.owner, l.path, l.size))
+        names.add(l.name)
     }
     for (i in items) {
-        if (i.status == ItemStatus.MISSING || i.status == ItemStatus.FAILED ||
+        val unresolved = i.status == ItemStatus.MISSING || i.status == ItemStatus.FAILED ||
             i.status == ItemStatus.UNREACHABLE || i.status == ItemStatus.INFLIGHT
-        ) {
+        if (unresolved && !NameMatcher.existsIn(i.title, names)) {
             rows.add(ExportRow(i.title, i.status.label, "", "", "", 0L))
         }
     }
@@ -137,6 +145,31 @@ private fun RescueScreen() {
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
     val scope = rememberCoroutineScope()
 
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val msg = withContext(Dispatchers.IO) {
+                    try {
+                        val text = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+                        val entries = LinkLogic.parseImport(text)
+                        var added = 0
+                        RescueHub.update { st ->
+                            val r = LinkLogic.addImported(st.links, entries)
+                            added = r.second
+                            st.copy(links = r.first)
+                        }
+                        LinkBook.save(ctx, RescueHub.state.value.links)
+                        "استُوردت $added رابطاً جديداً من ${entries.size}"
+                    } catch (e: Exception) {
+                        "تعذّر الاستيراد: " + e.message
+                    }
+                }
+                RescueHub.log(msg)
+                toast(ctx, msg)
+            }
+        }
+    }
+
     fun ready(): RescueAccessibilityService? {
         val svc = RescueHub.service
         if (svc == null) {
@@ -157,6 +190,11 @@ private fun RescueScreen() {
     val cRestored = s.items.count { it.status == ItemStatus.RESTORED }
     val cFailed = s.items.count { it.status == ItemStatus.FAILED }
     val cUnreach = s.items.count { it.status == ItemStatus.UNREACHABLE }
+    val lPresent = s.links.count { it.status == LinkStatus.PRESENT }
+    val lNeeded = s.links.count { it.status == LinkStatus.NEEDED }
+    val lRunning = s.links.count { it.status == LinkStatus.DOWNLOADING }
+    val lDone = s.links.count { it.status == LinkStatus.DONE }
+    val lFailed = s.links.count { it.status == LinkStatus.FAILED }
 
     Column(
         modifier = Modifier
@@ -208,6 +246,56 @@ private fun RescueScreen() {
                     steps = Const.MAX_CONCURRENCY - Const.MIN_CONCURRENCY - 1
                 )
                 Text("الافتراضي ${Const.DEFAULT_CONCURRENCY}. يسري التغيير فوراً حتى أثناء العمل.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("اللقطة والمحمّل الداخلي", style = MaterialTheme.typography.titleMedium)
+                Text("روابط محفوظة: ${s.links.size}   موجود: $lPresent   مفقود: $lNeeded")
+                Text("جارٍ: $lRunning   مكتمل: $lDone   فشل: $lFailed")
+                s.active.forEach { a ->
+                    Text(a.name, style = MaterialTheme.typography.bodySmall)
+                    if (a.total > 0) {
+                        LinearProgressIndicator(
+                            progress = { (a.done.toFloat() / a.total.toFloat()).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        if (!filesOk) {
+                            toast(ctx, "امنح صلاحية الوصول لكل الملفات أولاً")
+                        } else {
+                            scope.launch {
+                                val n = withContext(Dispatchers.IO) {
+                                    try {
+                                        LinkBook.sync(ctx).size
+                                    } catch (e: Exception) {
+                                        -1
+                                    }
+                                }
+                                RescueHub.log(if (n >= 0) "اللقطة: $n رابطاً محفوظاً" else "تعذّر تحديث اللقطة")
+                            }
+                        }
+                    }) { Text("تحديث اللقطة") }
+                    Button(
+                        onClick = {
+                            if (!filesOk) toast(ctx, "امنح صلاحية الوصول لكل الملفات أولاً") else DownloadService.start(ctx)
+                        },
+                        enabled = !s.dlRunning && lNeeded > 0
+                    ) { Text("تنزيل المفقود") }
+                    OutlinedButton(onClick = { DownloadService.stop(ctx) }, enabled = s.dlRunning) { Text("إيقاف") }
+                }
+                OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) { Text("استيراد روابط من ملف") }
+                Text(
+                    "يعمل التنزيل الداخلي في الخلفية بإشعار، ولا يحتاج إبقاء أي شاشة ظاهرة. " +
+                        "استعمل «تحديث اللقطة» بعد كل فحص لحفظ روابط الملفات الموجودة.",
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         }
 

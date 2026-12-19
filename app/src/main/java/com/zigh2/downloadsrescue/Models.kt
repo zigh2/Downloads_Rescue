@@ -27,6 +27,32 @@ data class DownloadRecord(
     val size: Long
 )
 
+enum class LinkStatus(val label: String) {
+    PRESENT("موجود"),
+    NEEDED("مفقود"),
+    DOWNLOADING("جارٍ"),
+    DONE("مكتمل"),
+    FAILED("فشل")
+}
+
+/** رابط محفوظ في «اللقطة الدائمة»؛ المفتاح هو الرابط نفسه. */
+data class Link(
+    val name: String,
+    val url: String,
+    val path: String = "",
+    val owner: String = "",
+    val size: Long = 0L,
+    val status: LinkStatus = LinkStatus.PRESENT,
+    val attempts: Int = 0,
+    val note: String = ""
+)
+
+/** تنزيل جارٍ الآن (للعرض). */
+data class ActiveDl(val url: String, val name: String, val done: Long, val total: Long)
+
+/** سطر مستورد من ملف روابط. */
+data class ImportEntry(val name: String, val url: String)
+
 data class RescueState(
     val serviceConnected: Boolean = false,
     val running: Boolean = false,
@@ -37,5 +63,8 @@ data class RescueState(
     val concurrency: Int = Const.DEFAULT_CONCURRENCY,
     val items: List<Item> = emptyList(),
     val log: List<String> = emptyList(),
-    val lastExport: String = ""
+    val lastExport: String = "",
+    val links: List<Link> = emptyList(),
+    val dlRunning: Boolean = false,
+    val active: List<ActiveDl> = emptyList()
 )
