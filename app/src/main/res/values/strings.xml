@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">استعادة التنزيلات</string>
+    <string name="accessibility_description">تقرأ قائمة تطبيق Downloads وتضغط زر «Try again» فقط على الملفات المحذوفة لإعادة تنزيلها، وبعدد محدود في الوقت نفسه. لا تقرأ أي تطبيق آخر.</string>
+</resources>

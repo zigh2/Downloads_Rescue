@@ -1,0 +1,13 @@
+version: 2
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    ignore:
+      # BOM الأحدث يتطلب AGP/compileSdk أعلى مما نستعمل
+      - dependency-name: "androidx.compose:compose-bom"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
