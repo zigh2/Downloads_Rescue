@@ -36,7 +36,7 @@ jobs:
       - name: Test and build
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleRelease
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: DownloadsRescue-apk
           path: app/build/outputs/apk/release/*.apk
