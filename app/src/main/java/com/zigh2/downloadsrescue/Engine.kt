@@ -301,7 +301,7 @@ class Engine(
             progress(inflight.size)
             if (pending.isEmpty() && inflight.isEmpty()) break
 
-            val free = state.concurrency - inflight.size
+            val free = Scheduler.restoreFree(state.batchMode, inflight.size, state.concurrency)
             if (pending.isNotEmpty() && free > 0) {
                 val started = restorePass(pending.toMutableSet(), inflight, free)
                 if (started == 0 && inflight.isEmpty()) {

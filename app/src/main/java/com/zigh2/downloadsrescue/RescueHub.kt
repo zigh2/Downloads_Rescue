@@ -27,7 +27,13 @@ object RescueHub {
         val items = store.loadItems()
         val links = LinkBook.load(ctx.applicationContext)
         state.update {
-            it.copy(items = items, uiTitles = items.size, concurrency = store.concurrency, links = links)
+            it.copy(
+                items = items,
+                uiTitles = items.size,
+                concurrency = store.concurrency,
+                batchMode = store.batchMode,
+                links = links
+            )
         }
     }
 
@@ -35,6 +41,11 @@ object RescueHub {
         val v = n.coerceIn(Const.MIN_CONCURRENCY, Const.MAX_CONCURRENCY)
         Store(ctx.applicationContext).concurrency = v
         state.update { it.copy(concurrency = v) }
+    }
+
+    fun setBatchMode(ctx: Context, on: Boolean) {
+        Store(ctx.applicationContext).batchMode = on
+        state.update { it.copy(batchMode = on) }
     }
 
     fun log(msg: String) {

@@ -61,6 +61,7 @@ data class RescueState(
     val existingCount: Int = 0,
     val records: Int = 0,
     val concurrency: Int = Const.DEFAULT_CONCURRENCY,
+    val batchMode: Boolean = false,
     val items: List<Item> = emptyList(),
     val log: List<String> = emptyList(),
     val lastExport: String = "",

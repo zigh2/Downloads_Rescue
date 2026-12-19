@@ -32,6 +32,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -246,6 +247,22 @@ private fun RescueScreen() {
                     steps = Const.MAX_CONCURRENCY - Const.MIN_CONCURRENCY - 1
                 )
                 Text("الافتراضي ${Const.DEFAULT_CONCURRENCY}. يسري التغيير فوراً حتى أثناء العمل.", style = MaterialTheme.typography.bodySmall)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("وضع الدفعات", style = MaterialTheme.typography.titleSmall)
+                    Switch(checked = s.batchMode, onCheckedChange = { RescueHub.setBatchMode(ctx, it) })
+                }
+                Text(
+                    if (s.batchMode) {
+                        "مفعّل: تبدأ دفعة من ${s.concurrency} ملفات، ولا تبدأ الدفعة التالية إلا بعد انتهاء كل ملفات الدفعة الحالية."
+                    } else {
+                        "معطّل: كلما انتهى ملف يبدأ ملف جديد مكانه، فيبقى العدد الجاري ثابتاً."
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         }
 

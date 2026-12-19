@@ -75,12 +75,15 @@ class DownloadService : Service() {
         try {
             coroutineScope {
                 val active = HashMap<String, Job>()
+                var batchLaunched = 0
                 var lastNotif = 0L
                 while (isActive) {
                     active.entries.removeAll { it.value.isCompleted }
                     val st = RescueHub.state.value
+                    batchLaunched = Scheduler.nextBatchCount(st.batchMode, active.size, batchLaunched)
                     val next = st.links.firstOrNull { it.status == LinkStatus.NEEDED && it.url !in active }
-                    if (next != null && active.size < st.concurrency) {
+                    if (next != null && Scheduler.canStartDownload(st.batchMode, active.size, batchLaunched, st.concurrency)) {
+                        batchLaunched++
                         setLink(next.url) { it.copy(status = LinkStatus.DOWNLOADING, note = "", attempts = it.attempts + 1) }
                         active[next.url] = launch { download(next) }
                         continue

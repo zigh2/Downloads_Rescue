@@ -17,6 +17,12 @@ class Store(ctx: Context) {
             prefs.edit().putInt("concurrency", v.coerceIn(Const.MIN_CONCURRENCY, Const.MAX_CONCURRENCY)).apply()
         }
 
+    var batchMode: Boolean
+        get() = prefs.getBoolean("batchMode", false)
+        set(v) {
+            prefs.edit().putBoolean("batchMode", v).apply()
+        }
+
     fun saveItems(items: List<Item>) {
         try {
             val arr = JSONArray()
